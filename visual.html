@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile Detector</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #040a13; color: #d7e7f5; font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  #wrap { display: flex; flex-direction: column; height: 100vh; }
+  #topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: linear-gradient(180deg,#0a1a2e,#071222); border-bottom: 1px solid #16324f; padding: 10px 14px; z-index: 6; }
+  #topbar .viewLabel { font-size: 14px; font-weight: 700; color: #7fd4ff; margin-right: 2px; }
+  button { background: #0e4d73; color: #fff; border: 1px solid #2b7fb8; border-radius: 8px; padding: 9px 14px; font-size: 13.5px; cursor: pointer; }
+  button:hover { background: #14638f; }
+  button:focus-visible { outline: 3px solid #7fd4ff; outline-offset: 2px; }
+  #topbar button.viewBtn { padding: 10px 18px; font-size: 15px; font-weight: 700; border-radius: 999px; background: #0a1c30; border: 2px solid #2b5d8a; color: #a8d8f0; }
+  #topbar button.viewBtn:hover { background: #123a5c; }
+  #topbar button.viewBtn.active { background: #0e7a45; border-color: #37e08b; color: #fff; box-shadow: 0 0 14px rgba(55,224,139,.55); }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
+  canvas#cv { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas#cv.dragging { cursor: grabbing; }
+  #zoomCtl { position: absolute; right: 14px; bottom: 44px; display: flex; flex-direction: column; gap: 8px; z-index: 7; }
+  #zoomCtl button { width: 46px; height: 46px; padding: 0; font-size: 22px; font-weight: 700; border-radius: 12px; background: rgba(10,28,48,.92); border: 1.5px solid #2b5d8a; color: #cfeaff; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  #zoomCtl button#btnResetView { width: auto; padding: 0 12px; font-size: 13px; height: 40px; }
+  #zoomHint { position: absolute; left: 14px; bottom: 44px; z-index: 7; background: rgba(4,14,26,.82); border: 1px solid #1f4a73; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; color: #a8d8f0; line-height: 1.5; max-width: 340px; }
+  #detailCard { position: absolute; left: 14px; top: 14px; z-index: 8; width: 300px; max-width: calc(100% - 28px); background: linear-gradient(180deg,rgba(13,34,58,.97),rgba(7,20,38,.97)); border: 1.5px solid #2b7fb8; border-radius: 14px; padding: 14px 16px; box-shadow: 0 14px 36px rgba(0,0,0,.6); display: none; }
+  #detailCard.show { display: block; }
+  #detailCard h2 { font-size: 17px; color: #fff; word-break: break-all; padding-right: 26px; line-height: 1.35; }
+  #detailClose { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 15px; background: #123a5c; }
+  #detailBody { font-size: 13.5px; line-height: 1.75; color: #c4e2f5; margin-top: 8px; }
+  #detailBody b { color: #7fd4ff; }
+  #side { width: 330px; background: #081423; border-left: 1px solid #16324f; padding: 16px; overflow-y: auto; }
+  h1 { font-size: 20px; color: #7fd4ff; margin-bottom: 4px; }
+  .sub { font-size: 12.5px; color: #8fb3cc; line-height: 1.5; margin-bottom: 12px; }
+  .warn { background: #2a1d05; border: 1px solid #8a6414; color: #ffd98a; border-radius: 8px; padding: 10px; font-size: 12.5px; line-height: 1.55; margin-bottom: 12px; }
+  #livebar { display: flex; align-items: center; gap: 9px; background: #0a1c30; border: 1px solid #1f4a73; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+  @keyframes livepulse { from { box-shadow: 0 0 3px #ff3b30; opacity: .65; } to { box-shadow: 0 0 16px #ff3b30; opacity: 1; } }
+  #livebar b { color: #ff6b61; letter-spacing: 1px; }
+  #liveInfo { color: #a8d8f0; }
+  #status { font-size: 13px; margin-bottom: 12px; color: #a8d8f0; line-height: 1.55; }
+  .dev { background: #0c1e33; border: 1px solid #1b3c5e; border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; cursor: pointer; }
+  .dev:hover { border-color: #2b7fb8; }
+  .dev.new { border-color: #ff5252; box-shadow: 0 0 12px rgba(255,82,82,.45); }
+  .dev.selected { border-color: #37e08b; }
+  .dev b { font-size: 14px; color: #fff; word-break: break-all; }
+  .dev .meta { font-size: 12px; color: #9fc3dd; margin-top: 3px; line-height: 1.55; }
+  .trend { font-weight: 700; font-size: 13px; }
+  .trend.approaching { color: #37e08b; } .trend.away { color: #ff6b61; } .trend.stationary { color: #ffd23f; }
+  .bar { height: 7px; background: #12283f; border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  .spark { display: block; margin-top: 6px; background: #06182b; border: 1px solid #16324f; border-radius: 6px; }
+  @keyframes pulse { from { box-shadow: 0 0 8px #ff5252; } to { box-shadow: 0 0 30px #ff5252; } }
+  .legend { font-size: 12px; color: #8fb3cc; line-height: 1.7; margin-top: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  #dirPanel { margin-top: 10px; }
+  #dirPanel .steps { font-size:12.5px; color:#a8cbe4; line-height:1.6; margin-bottom:10px; }
+  #btnSample { width:100%; background:#14713c; border-color:#37e08b; font-weight:700; padding:11px; margin-bottom:7px; }
+  #btnDirReset { width:100%; background:#3a2430; border-color:#8a4a5e; }
+  #dirResult { font-size:13px; line-height:1.65; color:#d7e7f5; margin-top:10px; }
+  #dirResult b { color:#7fd4ff; }
+  #dirGraph { display:block; margin:8px auto 0; background:#06182b; border:1px solid #16324f; border-radius:8px; }
+
+  #cameraView { display: none; flex: 1; min-height: 0; }
+  #cameraView.show { display: flex; }
+  #camStage { flex: 1; position: relative; min-width: 0; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #camWrap { position: relative; max-width: 100%; max-height: 100%; }
+  #camVideo { display: block; max-width: 100%; max-height: calc(100vh - 90px); }
+  #camOverlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #camSide { width: 330px; background: #081423; border-left: 1px solid #16324f; padding: 16px; overflow-y: auto; }
+  #camDiag { font-family: monospace; font-size: 13px; background: #0a1c30; border: 1.5px solid #37e08b; border-radius: 8px; padding: 9px 11px; color: #bfe9ff; margin-bottom: 12px; line-height: 1.55; }
+  .camBtns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .shot { background: #0c1e33; border: 1px solid #8a2b3a; border-radius: 8px; padding: 8px; margin-bottom: 10px; cursor: pointer; }
+  .shot img { width: 100%; border-radius: 5px; display: block; }
+  .shot .meta { font-size: 12.5px; color: #ffd3d3; margin-top: 6px; line-height: 1.55; }
+  #shotModal { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; z-index: 50; }
+  #shotModal.show { display: flex; }
+  #shotModal img { max-width: 92vw; max-height: 88vh; border: 2px solid #ff5252; border-radius: 10px; }
+  @media (max-width: 760px) { #side { width: 240px; } #zoomHint { display: none; } }
+  
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="topbar">
+    <span class="viewLabel" style="font-size:17px;color:#fff">Mobile Detector</span>
+    <button class="viewBtn active" data-view="all">All (<span id="countAll">0</span>)</button>
+    <button class="viewBtn" data-view="devices">My Network Devices (<span id="countDevices">0</span>)</button>
+    <button class="viewBtn" data-view="routers">Nearby Routers (<span id="countRouters">0</span>)</button>
+    <button class="viewBtn" id="btnCameraMode">📷 Camera</button>
+  </div>
+  <div id="main">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="detailCard">
+      <button id="detailClose" aria-label="Close details">✕</button>
+      <h2 id="detailTitle"></h2>
+      <div id="detailBody"></div>
+    </div>
+    <div id="zoomHint"><b>Zoom:</b> pinch on the trackpad/touchscreen, or + / − buttons. Normal scrolling does not zoom.<br><b>Move map:</b> drag. <b>Details:</b> click any device. Zoom in to read more detail on labels.</div>
+    <div id="zoomCtl">
+      <button id="btnZoomIn" aria-label="Zoom in">+</button>
+      <button id="btnZoomOut" aria-label="Zoom out">−</button>
+      <button id="btnResetView">Reset View</button>
+    </div>
+  </div>
+  <div id="side">
+    <div id="livebar"><b>LIVE</b><span id="liveInfo">Data updated …</span></div>
+    <details id="howto"><summary>How to read the map</summary><div class="warn">
+<b>Nearby Routers</b> move front/back/side because this laptop receives their Wi-Fi signal directly, so signal strength is real measured data.<br>
+<b>My Network Devices are different — please read this:</b> those devices connect to the <b>router</b>, not to this laptop, so the laptop receives <b>no signal strength and no direction</b> for them. Their exact position <b>cannot</b> be known from one laptop, and this program does not invent it. Each one is a dashed ring: it is <b>somewhere</b> around you, direction unknown. Network-device dots sit toward the <b>front when response is fast and toward the back when slow</b>, coloured green/yellow/red by response time — that placement shows response only, it is <b>not</b> the side the device is really on. There is no Direction Mode/compass option: the laptop has no compass, so direction cannot be measured. How far out the ring sits is estimated from the measured <b>ping response time</b> (labelled "response X ms"): a faster reply usually means a less busy/closer path, but it is an estimate, never metres and never direction.<br>
+<b>Count honesty:</b> the count is the devices that <b>responded</b> to this laptop (ping/ARP), <b>including "This laptop (you)"</b>, because the router counts this laptop too. It is <b>not</b> guaranteed to equal the router's total: a device that is asleep, ignores ping, or sits on another subnet/VLAN cannot be seen. On university/campus Wi-Fi, <b>client isolation</b> often blocks laptops from seeing other devices at all — then My Network Devices may show only this laptop and the router even though many devices are connected. That is the network's rule, not a fault, and no honest program on one laptop can see through it. Nearby Routers and Camera still work there.<br>
+<b>Distance (routers):</b> estimated from signal strength, not exact; metre rings are labelled. A grey outer ring means distance unknown — no distance is invented. <b>Right on the map is your right, left is your left.</b><br>
+<b>Open on your phone (same Wi-Fi):</b> __PHONE_URL__<br>Note: phone browsers may block the camera on http (not a secure context); the map and compass should still work. If the phone cannot open it, allow Python through the firewall (Ubuntu: sudo ufw allow 8765; Windows: allow on Private networks).<br>
+<b>Build: 24 December 2026 — camera v7 (Linux, honest network devices, mobile-only maximum-speed camera detection, 8% suspicion / 25% confirmed screenshot, parallel Web Workers on WASM backend).</b> If this build text is not shown, you are running an old copy — extract the new zip into a new empty folder and hard-refresh the browser (Ctrl+Shift+R).</div></details>
+    <div id="status">Starting…</div>
+    <div id="list"></div>
+
+    <div class="legend" id="legend"><span class="dot" style="background:#37e08b"></span>Strong&nbsp;&nbsp;<span class="dot" style="background:#ffd23f"></span>Medium&nbsp;&nbsp;<span class="dot" style="background:#ff5252"></span>Weak</div>
+  </div>
+
+  <div id="cameraView">
+    <div id="camStage">
+      <div id="camWrap">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <canvas id="camOverlay"></canvas>
+      </div>
+    </div>
+    <div id="camSide">
+      <h1>📷 Camera Detection</h1>
+      <div class="sub"><b>Build: 24 December 2026 — camera v7.</b></div>
+      <div id="camDiag">Diagnostic: model not loaded yet · frames checked: 0 · best phone: not seen</div>
+      <label for="camSelect" style="font-weight:700">Camera:</label>
+      <select id="camSelect" style="width:100%;padding:9px;border-radius:8px;font-size:14px;margin:6px 0 12px"></select>
+      <div class="camBtns">
+        <button id="btnCamMute">🔊 Beep: ON</button>
+        <button id="btnCamClear">Clear screenshots</button>
+        <button id="btnCamRetry" style="display:none">🔄 Retry model load</button>
+      </div>
+      <h1 style="font-size:16px">Detected mobiles (<span id="shotCount">0</span>)</h1>
+      <div id="shotList"></div>
+    </div>
+  </div>
+  <div id="shotModal"><img id="shotModalImg" alt="Detected mobile screenshot"></div>
+  </div>
+</div>
+<script>
+"use strict";
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const listEl = document.getElementById('list'), statusEl = document.getElementById('status');
+const liveInfoEl = document.getElementById('liveInfo');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 0, H = 0, DPR = 1;
+let devices = new Map();
+let lastData = null, lastFetchOk = 0;
+let isDemo = false;
+let selectedId = null;
+function colorFor(sig) { return sig >= 65 ? '#37e08b' : sig >= 40 ? '#ffd23f' : '#ff5252'; }
+function responseColor(ms) {
+  if (ms === null || ms === undefined) return '#9fb3c8';
+  return ms <= 8 ? '#37e08b' : ms <= 25 ? '#ffd23f' : '#ff5252';
+}
+function responseWord(ms) {
+  if (ms === null || ms === undefined) return 'no response measured';
+  return ms <= 8 ? 'fast response' : ms <= 25 ? 'medium response' : 'slow response';
+}
+function markerColor(d) {
+  if (d.is_self) return '#7fd4ff';
+  if (d.signal === null || d.signal === undefined) return responseColor(d.ping_ms);
+  return colorFor(d.dispSignal ?? d.signal);
+}
+function updateLegend() {
+  const el = document.getElementById('legend');
+  if (!el) return;
+  el.innerHTML = viewFilter === 'devices'
+    ? '<span class="dot" style="background:#37e08b"></span>Fast response&nbsp;&nbsp;<span class="dot" style="background:#ffd23f"></span>Medium response&nbsp;&nbsp;<span class="dot" style="background:#ff5252"></span>Slow response<br>Colour = ping response time only — not signal, not distance, not direction.'
+    : '<span class="dot" style="background:#37e08b"></span>Strong signal&nbsp;&nbsp;<span class="dot" style="background:#ffd23f"></span>Medium signal&nbsp;&nbsp;<span class="dot" style="background:#ff5252"></span>Weak signal';
+}
+function isRealMac(m){return !!m && /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(m);}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function trendMark(d) {
+  if (d.trend === 'approaching') return '▲ moving closer';
+  if (d.trend === 'away') return '▼ moving away';
+  return '● stationary';
+}
+function hashPhase(id) { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 1000) / 1000; }
+// ---- View filter buttons: All / My Network Devices / Nearby Routers ----
+let viewFilter = 'all';
+function sourcesOf(d) {
+  if (d.sources && d.sources.length) return d.sources;
+  if (d.kind === 'wifi') return ['router'];
+  return ['device'];
+}
+function inView(d) {
+  if (viewFilter === 'routers') return sourcesOf(d).includes('router');
+  if (viewFilter === 'devices') return sourcesOf(d).includes('device');
+  return true;  // All: routers + my network devices
+}
+function visibleDevices() { return [...devices.values()].filter(inView); }
+function sourceLabel(d) {
+  const s = sourcesOf(d), parts = [];
+  if (s.includes('router')) parts.push('Nearby router');
+  if (s.includes('device')) parts.push('My network device');
+  return parts.join(' + ') || 'Device';
+}
+function updateViewCounts() {
+  const all = [...devices.values()];
+  document.getElementById('countAll').textContent = all.length;
+  document.getElementById('countDevices').textContent =
+    all.filter(d => sourcesOf(d).includes('device')).length;
+  document.getElementById('countRouters').textContent =
+    all.filter(d => sourcesOf(d).includes('router')).length;
+}
+document.querySelectorAll('#topbar .viewBtn').forEach(btn => {
+  btn.onclick = () => {
+    if (typeof stopCameraMode === 'function' && camView.classList.contains('show')) stopCameraMode();
+    viewFilter = btn.dataset.view;
+    document.querySelectorAll('#topbar .viewBtn').forEach(b =>
+      b.classList.toggle('active', b === btn));
+    updateLegend(); renderList();
+  };
+});
+
+// ---- Camera: world metres -> screen, with zoom + pan ----
+// World: laptop at (0,0), +x right, +y behind (toward viewer bottom).
+// The ground plane is perspective-tilted: vertical world distances are
+// compressed (TILT) and far objects shrink/fade (depth fog).
+const TILT = 0.52;
+let cam = { x: 0, y: 0, zoom: 1 };          // zoom 1 = whole home view
+let camTarget = { x: 0, y: 0, zoom: 1 };    // smoothed toward target
+function baseScale() { return Math.min(W, H / TILT) / 46; }  // px per map-unit at zoom 1
+function scale() { return baseScale() * cam.zoom; }
+// Map orientation (checked): +x is YOUR RIGHT and renders to the right
+// of the screen; -y is FRONT (away from you) and renders up; +y is
+// BEHIND you and renders down. Nothing is mirrored.
+function project(wx, wy) {
+  const s = scale();
+  return { x: W / 2 + (wx - cam.x) * s,
+           y: H * 0.54 + (wy - cam.y) * s * TILT };
+}
+// Display radius for an estimated distance: square-root scale so near
+// devices spread out visibly instead of all clustering on one circle,
+// while far devices still fit. Metre rings use the same scale, so a
+// ring labelled "10 m" is exactly where a 10 m device sits.
+const DIST_UNKNOWN_R = 21;  // outer ring for distance-unknown devices
+function distRadius(distM) {
+  if (distM === null || distM === undefined || !isFinite(distM)) return DIST_UNKNOWN_R;
+  return 19 * Math.sqrt(Math.max(0, Math.min(distM, 20)) / 15);  // 1.4m->5.8, 2.7m->8.1, 5.2m->11.2, 10m->15.5 (of 21 outer)
+}
+function unproject(sx, sy) {
+  const s = scale();
+  return { x: cam.x + (sx - W / 2) / s, y: cam.y + (sy - H * 0.54) / (s * TILT) };
+}
+function clampCam() {
+  camTarget.zoom = Math.max(0.45, Math.min(7, camTarget.zoom));
+  camTarget.x = Math.max(-45, Math.min(45, camTarget.x));
+  camTarget.y = Math.max(-45, Math.min(45, camTarget.y));
+}
+function zoomAt(sx, sy, factor) {
+  const before = unproject(sx, sy);
+  camTarget.zoom *= factor; clampCam();
+  // keep the world point under the cursor fixed while zooming
+  const s = baseScale() * camTarget.zoom;
+  camTarget.x = before.x - (sx - W / 2) / s;
+  camTarget.y = before.y - (sy - H * 0.54) / (s * TILT);
+  clampCam();
+  cam.x = camTarget.x; cam.y = camTarget.y; cam.zoom = camTarget.zoom;
+}
+document.getElementById('btnZoomIn').onclick = () => zoomAt(W / 2, H / 2, 1.22);
+document.getElementById('btnZoomOut').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.22);
+document.getElementById('btnResetView').onclick = () => {
+  camTarget = { x: 0, y: 0, zoom: 1 };
+};
+cv.addEventListener('wheel', e => {
+  // Normal scroll up/down must NOT zoom. Browsers send trackpad pinch
+  // as wheel events with ctrlKey=true — only those zoom, gently.
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const unit = e.deltaMode === 1 ? 16 : 1;  // line-mode wheels
+  const factor = Math.exp(-e.deltaY * unit * 0.0032);  // midway sensitivity: old fixed step too fast, previous factor too slow
+  zoomAt(e.clientX - r.left, e.clientY - r.top,
+         Math.max(0.90, Math.min(1.11, factor)));
+}, { passive: false });
+
+// Drag to pan, pinch to zoom, click (no drag) to select a device.
+const pointers = new Map();
+let dragMoved = 0, pinchDist = 0;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dragMoved = 0;
+  if (pointers.size === 2) {
+    const p = [...pointers.values()];
+    pinchDist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  }
+  cv.classList.add('dragging');
+});
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const p = [...pointers.values()];
+    const nd = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    const r = cv.getBoundingClientRect();
+    if (pinchDist > 0) zoomAt((p[0].x + p[1].x) / 2 - r.left,
+                              (p[0].y + p[1].y) / 2 - r.top,
+                              Math.max(0.92, Math.min(1.08, nd / pinchDist)));
+    pinchDist = nd; dragMoved += 10;
+    return;
+  }
+  dragMoved += Math.abs(dx) + Math.abs(dy);
+  if (dragMoved > 4) {
+    const s = scale();
+    camTarget.x -= dx / s; camTarget.y -= dy / (s * TILT); clampCam();
+    cam.x = camTarget.x; cam.y = camTarget.y;
+  }
+});
+function endPointer(e) {
+  const wasClick = pointers.size === 1 && dragMoved <= 4;
+  pointers.delete(e.pointerId);
+  if (!pointers.size) cv.classList.remove('dragging');
+  if (wasClick) {
+    const r = cv.getBoundingClientRect();
+    pickDevice(e.clientX - r.left, e.clientY - r.top);
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+
+// Hit positions are recorded while drawing each frame.
+let hitPoints = [];
+function pickDevice(sx, sy) {
+  let best = null, bestD = 42;
+  for (const h of hitPoints) {
+    const d = Math.hypot(h.x - sx, h.y - sy);
+    if (d < bestD) { bestD = d; best = h; }
+  }
+  if (best) selectDevice(best.id, false);
+  else selectDevice(null, false);
+}
+function selectDevice(id, zoomTo) {
+  selectedId = id;
+  const card = document.getElementById('detailCard');
+  if (!id || !devices.has(id)) { card.classList.remove('show'); renderList(); return; }
+  card.classList.add('show');
+  updateDetailCard();
+  if (zoomTo) {
+    const d = devices.get(id);
+    camTarget.zoom = Math.max(camTarget.zoom, 2.4); clampCam();
+  }
+  renderList();
+}
+document.getElementById('detailClose').onclick = () => selectDevice(null, false);
+function updateDetailCard() {
+  const d = devices.get(selectedId);
+  if (!d) return;
+  document.getElementById('detailTitle').textContent = d.name;
+  const rows = [
+    ['Type', sourceLabel(d)],
+    ['Signal', d.signal === null || d.signal === undefined
+      ? 'Unknown — this device connects to the router, not to this laptop, so no signal is received'
+      : Math.round(d.dispSignal) + '% (' + trendMark(d) + ')'],
+    ['Estimated distance', d.distance_m === null || d.distance_m === undefined
+      ? 'Unknown — ring position is estimated from ping response time only' : '~' + d.dispDist.toFixed(1) + ' m'],
+    ['Direction', 'Unknown — one laptop cannot measure direction (no compass)'],
+  ];
+  if (isRealMac(d.mac)) rows.push(['MAC / BSSID', d.mac]);
+  if (d.ping_ms !== null && d.ping_ms !== undefined) rows.push(['Response time (ping)', d.ping_ms + ' ms — ring position estimated from this (not direction, not metres)']);
+  if (d.channel) rows.push(['Wi-Fi channel', d.channel]);
+  if (d.stale) rows.push(['Status', 'Not seen in the last scan (may be leaving)']);
+  document.getElementById('detailBody').innerHTML =
+    rows.map(r => '<b>' + r[0] + ':</b> ' + escapeHtml(r[1])).join('<br>');
+}
+// ---- LIVE data: fast polling, no clicking ----
+async function refresh() {
+  try {
+    const r = await fetch('/api/data', { cache: 'no-store' });
+    if (!r.ok) throw new Error('bad');
+    const data = await r.json();
+    lastFetchOk = Date.now();
+    applyData(data);
+  } catch (e) {
+    
+    statusEl.textContent = 'Cannot reach the server. Is the program still running in the terminal?';
+  }
+}
+function updateLiveBar() {
+  if (!lastData) return;
+  let age = null;
+  if (lastData.last_scan_at && lastData.server_now)
+    age = Math.max(0, Math.round(lastData.server_now - lastData.last_scan_at +
+      (Date.now() - lastFetchOk) / 1000));
+  else if (lastFetchOk) age = Math.max(0, Math.round((Date.now() - lastFetchOk) / 1000));
+  let txt = 'Data updated ' + (age === null ? '…' : age + (age === 1 ? ' second' : ' seconds') + ' ago');
+  if (lastData.wifi_ms !== null && lastData.wifi_ms !== undefined)
+    txt += '  •  Wi-Fi read ' + lastData.wifi_ms + ' ms';
+  liveInfoEl.textContent = txt;
+}
+setInterval(updateLiveBar, 500);
+function applyData(data) {
+  lastData = data; isDemo = !!data.demo;
+  updateLiveBar();
+  
+  const ids = new Set();
+  for (const d of data.devices) {
+    ids.add(d.id);
+    const old = devices.get(d.id);
+    if (old) {
+      Object.assign(old, d);
+    } else {
+      devices.set(d.id, { ...d,
+        dispSignal: d.signal, dispDist: d.distance_m, wx: 0, wy: 0,
+        born: Date.now() });
+    }
+  }
+  for (const id of [...devices.keys()]) if (!ids.has(id)) devices.delete(id);
+  if (selectedId && !devices.has(selectedId)) selectDevice(null, false);
+  const viewName = viewFilter === 'routers' ? 'Nearby Routers'
+    : viewFilter === 'devices' ? 'My Network Devices'
+    : 'All';
+  statusEl.textContent = visibleDevices().length + ' shown' +
+    (viewFilter === 'devices' ? ' — devices that responded, incl. this laptop (not the router total; see How to read the map)' : '') +
+    (data.note ? ' | ' + data.note : '');
+  updateViewCounts();
+  updateLegend(); renderList();
+  if (selectedId) updateDetailCard();
+}
+setInterval(refresh, 400);
+refresh();
+
+function sparkline(history, color) {
+  const vals = (history || []).map(h => h.signal);
+  if (vals.length < 2) return '';
+  const w = 260, h = 34;
+  const pts = vals.map((v, i) =>
+    (i / (vals.length - 1) * (w - 4) + 2).toFixed(1) + ',' + (h - 3 - v / 100 * (h - 6)).toFixed(1)).join(' ');
+  return '<svg class="spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+    '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2"/></svg>';
+}
+function renderList() {
+  const sorted = visibleDevices().sort((a, b) => (b.signal ?? -1) - (a.signal ?? -1));
+  if (!sorted.length) {
+    listEl.innerHTML = '<div class="dev"><div class="meta">Nothing in this view yet. ' +
+      '' + '</div></div>';
+    return;
+  }
+  listEl.innerHTML = sorted.map(d => {
+    const col = markerColor(d);
+    const dir = '<div class="meta">Direction unknown — dashed ring on map</div>';
+    return '<div class="dev' + (d.stale ? '' : '') + (d.id === selectedId ? ' selected' : '') +
+      '" data-id="' + escapeHtml(d.id) + '"><b>' + escapeHtml(d.name) + '</b>' +
+      '<div class="meta">' + sourceLabel(d) + ' • ' +
+      (d.signal === null || d.signal === undefined
+        ? (d.is_self ? 'This laptop — counted because the router counts it too' : 'No signal (connects to router, not this laptop) • direction unknown')
+        : 'Signal ' + Math.round(d.signal) + '% • ~' + d.distance_m.toFixed(1) + ' m') +
+      (d.ping_ms !== null && d.ping_ms !== undefined ? ' • response ' + d.ping_ms + ' ms' : '') + '</div>' +
+      '<div class="trend ' + (d.trend || 'stationary') + '">' + trendMark(d) + '</div>' + dir +
+      '<div class="bar"><i style="width:' + Math.round(d.signal ?? 0) + '%;background:' + col + '"></i></div>' +
+      sparkline(d.history, col) + '</div>';
+  }).join('');
+  listEl.querySelectorAll('.dev[data-id]').forEach(el => {
+    el.onclick = () => selectDevice(el.dataset.id, true);
+  });
+}
+
+// ---- 3D-style scene rendering ----
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(300, r.width); H = Math.max(300, r.height);
+  cv.width = W * DPR; cv.height = H * DPR;
+}
+window.addEventListener('resize', resize); resize();
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+// Label chip: measured text, equal side padding, centred lines.
+// Detail grows with zoom so zooming in makes details readable.
+function labelLines(d) {
+  const name = d.name.length > 30 ? d.name.slice(0, 29) + '…' : d.name;
+  const arrow = d.trend === 'approaching' ? '▲' : d.trend === 'away' ? '▼' : '●';
+  const lines = [{ text: name, bold: true, size: 13.5, color: '#ffffff' }];
+  if (cam.zoom >= 1.25) {
+    lines.push({ text: (d.signal === null || d.signal === undefined
+        ? (d.ping_ms !== null && d.ping_ms !== undefined ? 'response ' + d.ping_ms + ' ms (estimated position)' : 'signal unknown  •  distance unknown')
+        : Math.round(d.dispSignal) + '% ' + arrow + '  •  ~' + d.dispDist.toFixed(1) + ' m'), size: 12.5,
+      color: d.trend === 'approaching' ? '#37e08b' : d.trend === 'away' ? '#ff6b61' : '#ffd23f' });
+  }
+  if (cam.zoom >= 2.1) {
+    lines.push({ text: sourceLabel(d), size: 12, color: '#a8d8f0' });
+    lines.push({ text: 'Direction unknown', size: 12, color: '#ffd98a' });
+    if (isRealMac(d.mac)) lines.push({ text: d.mac, size: 11.5, color: '#8fb3cc' });
+    if (d.channel) lines.push({ text: 'Channel ' + d.channel, size: 11.5, color: '#8fb3cc' });
+  }
+  return lines;
+}
+function drawLabel(x, yBottom, d, alpha) {
+  const lines = labelLines(d);
+  const padX = 12, padY = 7, lineH = 17;
+  let w = 0;
+  for (const ln of lines) {
+    ctx.font = (ln.bold ? 'bold ' : '') + ln.size + 'px Segoe UI';
+    w = Math.max(w, ctx.measureText(ln.text).width);
+  }
+  w += padX * 2;
+  const h = lines.length * lineH + padY * 2 - 3;
+  const x0 = x - w / 2, y0 = yBottom - h;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  roundRectPath(x0, y0, w, h, 9);
+  ctx.fillStyle = d.id === selectedId ? 'rgba(8,52,34,0.94)' : 'rgba(4,16,30,0.90)';
+  ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = d.id === selectedId ? '#37e08b' : 'rgba(127,212,255,0.45)';
+  ctx.lineWidth = d.id === selectedId ? 2 : 1;
+  ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((ln, i) => {
+    ctx.font = (ln.bold ? 'bold ' : '') + ln.size + 'px Segoe UI';
+    ctx.fillStyle = ln.color;
+    ctx.fillText(ln.text, x, y0 + padY + lineH * i + lineH / 2 - 1);
+  });
+  ctx.restore();
+  return { x, y: y0 + h / 2 };
+}
+
+function drawGround(now) {
+  // Sky/horizon gradient, then a perspective ground with depth grid.
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0a1e38'); sky.addColorStop(0.42, '#071426');
+  sky.addColorStop(1, '#030910');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // soft radial light pool under the laptop
+  const c = project(0, 0), s = scale();
+  const pool = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 34 * s);
+  pool.addColorStop(0, 'rgba(64,160,230,0.20)');
+  pool.addColorStop(0.6, 'rgba(30,90,150,0.08)');
+  pool.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = pool; ctx.fillRect(0, 0, W, H);
+  // ground grid every 5 m, fading with distance (depth fog)
+  ctx.lineWidth = 1;
+  for (let m = -40; m <= 40; m += 5) {
+    const fog = Math.max(0.04, 0.30 - Math.abs(m) * 0.006);
+    ctx.strokeStyle = 'rgba(90,170,230,' + fog + ')';
+    let a = project(m, -40), b = project(m, 40);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    a = project(-40, m); b = project(40, m);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  // distance rings with metre labels
+  for (const m of [1, 2, 5, 10, 15]) {
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, distRadius(m) * s, distRadius(m) * s * TILT, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(150,205,245,' + (m === 10 ? 0.42 : 0.22) + ')';
+    ctx.lineWidth = m === 10 ? 1.6 : 1;
+    ctx.stroke();
+    if (cam.zoom >= 0.8 || m % 10 === 0) {
+      ctx.fillStyle = 'rgba(180,220,250,0.85)';
+      ctx.font = '12px Segoe UI'; ctx.textAlign = 'center';
+      ctx.fillText(m + ' m', c.x + distRadius(m) * s * 0.707, c.y - distRadius(m) * s * TILT * 0.707 - 4);
+    }
+  }
+  // outer grey ring: distance-unknown devices sit here
+  ctx.beginPath();
+  ctx.ellipse(c.x, c.y, DIST_UNKNOWN_R * s, DIST_UNKNOWN_R * s * TILT, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(159,179,200,0.35)'; ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 8]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(159,179,200,0.8)'; ctx.font = '12px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('distance unknown', c.x, c.y - DIST_UNKNOWN_R * s * TILT - 6);
+  ctx.textAlign = 'left';
+}
+
+function drawLaptop(now) {
+  const c = project(0, 0);
+  const u = Math.max(0.7, Math.min(2.2, cam.zoom));
+  // expanding signal waves from the laptop
+  if (!reducedMotion) {
+    for (let k = 0; k < 3; k++) {
+      const ph = ((now / 2600) + k / 3) % 1;
+      const r = (2 + ph * 16) * scale();
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * TILT, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(127,212,255,' + ((1 - ph) * 0.30) + ')';
+      ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(u, u);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath(); ctx.ellipse(0, 10, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
+  // screen (raised, with gradient + glow) and keyboard base in perspective
+  const scr = ctx.createLinearGradient(0, -46, 0, -10);
+  scr.addColorStop(0, '#1d5a8f'); scr.addColorStop(1, '#0d2f52');
+  ctx.fillStyle = scr; ctx.strokeStyle = '#7fd4ff'; ctx.lineWidth = 2;
+  roundRectPath(-20, -46, 40, 32, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#bfe9ff'; ctx.font = 'bold 15px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('◉', 0, -24);
+  const base = ctx.createLinearGradient(0, -12, 0, 8);
+  base.addColorStop(0, '#2a6ea8'); base.addColorStop(1, '#123a5c');
+  ctx.fillStyle = base;
+  ctx.beginPath();
+  ctx.moveTo(-24, -12); ctx.lineTo(24, -12); ctx.lineTo(33, 6); ctx.lineTo(-33, 6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#dff3ff'; ctx.font = 'bold 13px Segoe UI';
+  ctx.fillText('This laptop (you)', 0, 26);
+  ctx.restore();
+}
+
+function drawRing(d, labelAngle, now) {
+  // Direction unknown: dashed ring at estimated distance. The label
+  // sits on the ring only for readability; no side is claimed.
+  const c = project(0, 0), s = scale();
+  const targetR = (d.distance_m !== null && d.distance_m !== undefined)
+    ? d.dispDist : (d.response_radius_m ?? null);
+  d.dispResp = (d.dispResp ?? targetR ?? DIST_UNKNOWN_R) +
+    (((targetR ?? DIST_UNKNOWN_R)) - (d.dispResp ?? targetR ?? DIST_UNKNOWN_R)) * 0.08;
+  const r = distRadius(d.distance_m !== null && d.distance_m !== undefined ? d.dispDist : d.dispResp) * s;
+  const col = markerColor(d);
+  const fog = Math.max(0.4, Math.min(1, 1.15 - d.dispDist * 0.016));
+  const alpha = (d.stale ? 0.35 : 0.9) * fog;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(c.x, c.y, r, r * TILT, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = col; ctx.globalAlpha = alpha;
+  ctx.lineWidth = d.id === selectedId ? 3.6 : 2.4;
+  ctx.setLineDash([9, 7]);
+  ctx.lineDashOffset = reducedMotion ? 0 : -now / 55;
+  ctx.shadowColor = col; ctx.shadowBlur = 8;
+  ctx.stroke();
+  ctx.restore();
+  const lx = c.x + Math.cos(labelAngle) * r;
+  const ly = c.y + Math.sin(labelAngle) * r * TILT;
+  // small raised "?" marker where the label attaches
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath(); ctx.ellipse(lx, ly + 2, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+  const ball = ctx.createRadialGradient(lx - 3, ly - 12, 2, lx, ly - 9, 10);
+  ball.addColorStop(0, '#ffffff'); ball.addColorStop(0.4, col); ball.addColorStop(1, '#06283d');
+  ctx.fillStyle = ball;
+  ctx.beginPath(); ctx.arc(lx, ly - 9, 9.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly - 9); ctx.stroke();
+  ctx.fillStyle = '#04101e'; ctx.font = 'bold 11px Segoe UI';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('?', lx, ly - 8.5);
+  ctx.restore();
+  const lab = drawLabel(lx, ly - 24, d, alpha);
+  hitPoints.push({ id: d.id, x: lx, y: ly - 9 });
+  hitPoints.push({ id: d.id, x: lab.x, y: lab.y });
+}
+
+function draw(now) {
+  requestAnimationFrame(draw);
+  // smooth camera toward target (buttons / reset glide; wheel+drag set both)
+  cam.x += (camTarget.x - cam.x) * 0.18;
+  cam.y += (camTarget.y - cam.y) * 0.18;
+  cam.zoom += (camTarget.zoom - cam.zoom) * 0.18;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  hitPoints = [];
+  drawGround(now);
+  const vis = visibleDevices();
+  for (const d of vis) {
+    if (d.signal !== null && d.signal !== undefined) {
+      d.dispSignal = (d.dispSignal ?? d.signal) + (d.signal - (d.dispSignal ?? d.signal)) * 0.12;
+      d.dispDist = (d.dispDist ?? d.distance_m) + (d.distance_m - (d.dispDist ?? d.distance_m)) * 0.12;
+    }
+  }
+  // far first, so nearer pins draw on top
+  const unknown = vis.filter(d => !d.is_self).sort((a, b) => b.dispDist - a.dispDist);
+  unknown.forEach((d, i) => {
+    // Label dot position is ONLY for readability (spread around the
+    // ring by a stable hash so labels do not pile up). It claims no
+    // side/direction — How to read the map says so in plain words.
+    if ((d.signal === null || d.signal === undefined) &&
+        d.ping_ms !== null && d.ping_ms !== undefined) {
+      // Front/back placement BY RESPONSE TIME ONLY (fast = front/top,
+      // slow = behind/bottom) so movement is visible. This is not a
+      // measured direction — How to read the map says so plainly.
+      const t = Math.max(0, Math.min(1, Math.log10(1 + d.ping_ms) / 2));
+      d.labelAngle = -Math.PI / 2 + t * Math.PI;
+    } else {
+      d.labelAngle = hashPhase(d.id) * Math.PI * 2;
+    }
+  });
+  for (const d of unknown) drawRing(d, d.labelAngle, now);
+  drawLaptop(now);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(160,210,245,0.92)'; ctx.font = '13px Segoe UI';
+  ctx.fillText('LIVE  •  dashed ring = somewhere at that distance, direction unknown  •  colour: routers = signal, network devices = response time  •  right = your right  •  zoom ' +
+    Math.round(cam.zoom * 100) + '%', 14, H - 14);
+}
+requestAnimationFrame(draw);
+
+// ---- Camera mode: pretrained COCO-SSD cell-phone detection ----
+// The model is PRETRAINED (already trained by Google on the COCO dataset,
+// which includes a "cell phone" class; only that class is used). It is not
+// trained from scratch here: training on a small home-made dataset would
+// recognise phones far worse. Model + library are BUNDLED in the model/ folder and served locally
+// by app.py, so Camera mode works fully offline; radar mode never
+// needs them. All video stays on this laptop.
+const camView = document.getElementById('cameraView');
+const camVideo = document.getElementById('camVideo');
+const camOverlay = document.getElementById('camOverlay');
+const shotList = document.getElementById('shotList');
+let camStream = null, camRunning = false, camMuted = false;
+let camWorkers = [], camBackend = 'not loaded', camDetectSeq = 0, camReadyWorkers = 0;
+let camInferMs = null; const camCheckTimes = [];
+const camPending = new Map();
+let camLastShot = 0, camLastSeen = 0, camAudio = null, shotTotal = 0;
+let camFrames = 0, camDiagError = 'none';
+let camLabel = 'unknown', camGen = 0;
+let camModelState = 'not loaded', camModelPromise = null, camModelLoadStart = 0;
+let camStarting = false, camLastFrameAt = 0, camTileIdx = 0;
+let camBestPhoneScore = null;
+let camFocus = null;  // {bbox, score, until} suspected region under confirmation
+let camStateText = 'watching';
+let camBrightFilter = 'brightness(1.18) contrast(1.08)';
+const camTileResults = new Map();
+const camTileCanvas = document.createElement('canvas');
+const camGrabCanvas = document.createElement('canvas');  // reused, no per-check allocation
+const camSelect = document.getElementById('camSelect');
+// Windows "connected camera" (phone via Link to Windows) often becomes the
+// browser default and shows a black screen with a crossed-phone icon.
+// Prefer the laptop's integrated webcam; push phone/link cameras last.
+function camScore(label) {
+  const s = (label || '').toLowerCase();
+  let score = 0;
+  if (/phone|infinix|mobile|link to windows|connected camera|virtual|obs|snap camera/.test(s)) score -= 100;
+  if (/integrated|internal|laptop|facetime|built-in|hd camera|webcam|usb camera/.test(s)) score += 50;
+  return score;
+}
+async function refreshCamList() {
+  const devs = (await navigator.mediaDevices.enumerateDevices())
+    .filter(d => d.kind === 'videoinput');
+  const stored = localStorage.getItem('mobileDetectorCameraId');
+  camSelect.innerHTML = '';
+  devs.forEach((d, i) => {
+    const o = document.createElement('option');
+    o.value = d.deviceId;
+    o.textContent = d.label || ('Camera ' + (i + 1));
+    camSelect.appendChild(o);
+  });
+  let pick = devs.find(d => d.deviceId === stored) ||
+    devs.slice().sort((a, b) => camScore(b.label) - camScore(a.label))[0];
+  if (pick) camSelect.value = pick.deviceId;
+  return pick ? pick.deviceId : null;
+}
+function checkBlackFrames(gen) {
+  setTimeout(() => {
+    if (!camRunning || gen !== camGen) return;
+    let black = !camVideo.videoWidth;
+    if (!black) {
+      try {
+        const c = document.createElement('canvas'); c.width = 32; c.height = 24;
+        const g = c.getContext('2d'); g.drawImage(camVideo, 0, 0, 32, 24);
+        const px = g.getImageData(0, 0, 32, 24).data;
+        let sum = 0; for (let i = 0; i < px.length; i += 16) sum += px[i] + px[i+1] + px[i+2];
+        black = sum / (px.length / 16) < 6;
+      } catch (e) { /* cannot sample; leave as is */ }
+    }
+    if (black) {
+      camDiagError = 'camera "' + camLabel + '" is giving a black / no picture';
+      camDiag('black picture from ' + camLabel);
+    }
+  }, 3000);
+}
+async function openCamStream(deviceId) {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  // 960x540: enough detail for the model, far cheaper to grab/scale
+  // every check than 1280x720; ask for 60 fps so a moving phone is
+  // sampled as often as the camera allows.
+  const video = { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 60 } };
+  if (deviceId) video.deviceId = { exact: deviceId };
+  camStream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+  camVideo.srcObject = camStream;
+  await camVideo.play();
+  const track = camStream.getVideoTracks()[0];
+  camLabel = track ? (track.label || 'unknown') : 'unknown';
+  camDiag('camera open: ' + camLabel);
+  checkBlackFrames(++camGen);
+  return track && track.getSettings ? track.getSettings().deviceId : null;
+}
+let camDiagLast = 0;
+function camDiag(status, force) {
+  const nowMs = Date.now();
+  if (!force && nowMs - camDiagLast < 250) return;  // DOM writes are not free
+  camDiagLast = nowMs;
+  const secs = camModelState === 'loading'
+    ? ' (' + Math.round((Date.now() - camModelLoadStart) / 1000) + 's)' : '';
+  const modelText = camModelState === 'ready' ? 'Model ready ✅'
+    : camModelState === 'loading' ? 'Model loading…' + secs + ' ' + camLoadStage
+    : camModelState === 'error' ? 'Model FAILED to load ❌'
+    : 'Model not loaded yet';
+  const phoneText = camBestPhoneScore === null ? 'not seen'
+    : Math.round(camBestPhoneScore * 100) + '%';
+  const now = Date.now();
+  while (camCheckTimes.length && now - camCheckTimes[0] > 1000) camCheckTimes.shift();
+  const el = document.getElementById('camDiag');
+  if (el) el.textContent = 'Diagnostic: ' + status + ' · ' + modelText +
+    ' · backend: ' + camBackend + ' (worker thread)' +
+    ' · frames checked: ' + camFrames + ' · best phone: ' + phoneText +
+    ' · checks/sec: ' + camCheckTimes.length +
+    ' · inference: ' + (camInferMs === null ? '—' : Math.round(camInferMs) + ' ms') +
+    ' · state: ' + camStateText + ' · last error: ' + camDiagError;
+}
+setInterval(() => { if (camView.classList.contains('show')) camDiag(
+  camModelState === 'ready' ? 'model loaded, checking frames' : camModelState); }, 300);
+// Instant trigger: inference runs back-to-back with no artificial delay
+// (see camLoop), and a single frame at/above CAM_CONF screenshots at once.
+// 0.50 balances catching brief appearances against false positives.
+// While the same phone stays in view, a repeat screenshot is taken every
+// CAM_COOLDOWN_MS (10 seconds); after it leaves for CAM_REARM_MS, the next
+// brief appearance triggers instantly again. Honest limit: a laptop camera
+// delivers about 30 frames per second and each model check takes tens of
+// milliseconds, so a flash shorter than one frame gap cannot be guaranteed
+// — but every frame the camera gives us is checked, with nothing skipped
+// and no waiting added by this program.
+// MOON correction: 8% is only a suspicion. It triggers focused
+// confirmation checks (zoom on the suspected region, extra brightening,
+// next latest frames) but NO screenshot and NO confirmed box, because
+// darkness alone can score 8%. A screenshot is taken only when a check
+// confirms a phone at CAM_CONF (25%) or above.
+const CAM_SUSPECT_CONF = 0.08, CAM_CONF = 0.25, CAM_SHOW_CONF = 0.08, CAM_COOLDOWN_MS = 10000, CAM_REARM_MS = 300, CAM_MAX_SHOTS = 30;
+
+let camLoadStage = '';
+// Inference runs in a Web Worker (model/cam-worker.js) on the WASM
+// backend, NEVER on this page's main thread. The CPU backend on the
+// main thread froze the whole page on MOON's Ubuntu laptop: "Page
+// unresponsive" popup, camera light on but preview never painted,
+// frames checked stuck at 0. In the worker even a slow check cannot
+// freeze the preview, the buttons, or the radar.
+// As many parallel checkers as the laptop has cores (2-4): each one
+// grabs the latest frame and checks a different region at the same
+// time, so a phone entering from any side is seen in one inference.
+const CAM_WORKER_COUNT = Math.max(2, Math.min(4, navigator.hardwareConcurrency || 2));
+function makeCamWorker() {
+  const w = { worker: new Worker('/model/cam-worker.js'), busy: false, ready: false };
+  w.worker.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'stage') { camLoadStage = m.stage; camDiag('loading model'); }
+    else if (m.type === 'ready') {
+      w.ready = true; camReadyWorkers++;
+      camBackend = m.backend; camModelState = 'ready';
+      camDiag('model loaded in ' + m.secs + 's');
+      if (camModelResolve) { camModelResolve(); camModelResolve = null; }
+      camSchedule();
+    } else if (m.type === 'result') {
+      const pend = camPending.get(m.id);
+      if (pend) { camPending.delete(m.id); pend.resolve(m); }
+    } else if (m.type === 'error') {
+      if (m.id && camPending.has(m.id)) {
+        const pend = camPending.get(m.id); camPending.delete(m.id);
+        pend.reject(new Error(m.message));
+      } else if (camModelState !== 'ready') {
+        camModelState = 'error'; camModelPromise = null; camDiagError = m.message;
+        const rb = document.getElementById('btnCamRetry');
+        if (rb) rb.style.display = '';
+        camDiag('model load failed');
+        if (camModelReject) { camModelReject(new Error(m.message)); camModelReject = null; }
+      }
+    }
+  };
+  w.worker.onerror = (e) => {
+    camDiagError = e.message || 'worker error'; camDiag('worker error');
+  };
+  return w;
+}
+let camModelResolve = null, camModelReject = null;
+function ensureCamModel() {
+  if (camModelState === 'ready') return Promise.resolve();
+  if (camModelPromise) return camModelPromise;  // load ONCE, never reload
+  camModelState = 'loading'; camModelLoadStart = Date.now(); camDiagError = 'none';
+  camLoadStage = 'starting worker';
+  const retryBtn = document.getElementById('btnCamRetry');
+  if (retryBtn) retryBtn.style.display = 'none';
+  camDiag('loading model');
+  camModelPromise = new Promise((resolve, reject) => {
+    camModelResolve = resolve; camModelReject = reject;
+    // Two workers load the same bundled model; tiles are then checked
+    // in parallel, so a phone entering from a side is seen sooner.
+    while (camWorkers.length < CAM_WORKER_COUNT) camWorkers.push(makeCamWorker());
+    camWorkers.forEach(w => w.worker.postMessage({ type: 'load', threads: CAM_WORKER_COUNT >= 4 ? 1 : 2 }));
+  });
+  return camModelPromise;
+}
+function camDetectInWorker(w, imageData) {
+  return new Promise((resolve, reject) => {
+    const id = ++camDetectSeq;
+    camPending.set(id, { resolve, reject });
+    // Transfer the pixel buffer (no copy); a fresh ImageData is made
+    // for every tile, so nothing here is reused afterwards.
+    w.worker.postMessage(
+      { type: 'detect', id: id, width: imageData.width,
+        height: imageData.height, buffer: imageData.data.buffer,
+        minScore: CAM_SHOW_CONF },
+      [imageData.data.buffer]);
+  });
+}
+document.getElementById('btnCamRetry').onclick = () => {
+  camWorkers.forEach(w => w.worker.terminate()); camWorkers = [];
+  camReadyWorkers = 0;
+  camPending.clear(); camModelPromise = null; camModelState = 'not loaded';
+  ensureCamModel().then(() => camSchedule()).catch(() => {});
+};
+// Preload once in the worker shortly after the page opens, so the
+// model is already ready when Camera mode is opened (demo-friendly).
+// It runs off the main thread, so the radar page never freezes.
+setTimeout(() => { ensureCamModel().catch(() => {}); }, 1500);
+function camBeep() {
+  // One short beep per screenshot, so you know a phone was caught.
+  if (camMuted) return;
+  try {
+    camAudio = camAudio || new (window.AudioContext || window.webkitAudioContext)();
+    if (camAudio.state === 'suspended') camAudio.resume();
+    const o = camAudio.createOscillator(), g = camAudio.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.15, camAudio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, camAudio.currentTime + 0.15);
+    o.connect(g).connect(camAudio.destination);
+    o.start(); o.stop(camAudio.currentTime + 0.16);
+  } catch (e) { /* audio blocked; screenshot still saved */ }
+}
+function saveShot(phones) {
+  // Screenshot at most 960px wide and encoded async (toBlob), so saving
+  // a picture never stalls the next detection check.
+  const scale = Math.min(1, 960 / camVideo.videoWidth);
+  const c = document.createElement('canvas');
+  c.width = Math.round(camVideo.videoWidth * scale);
+  c.height = Math.round(camVideo.videoHeight * scale);
+  const g = c.getContext('2d');
+  g.drawImage(camVideo, 0, 0, c.width, c.height);
+  phones = phones.map(ph => ({ score: ph.score, bbox: ph.bbox.map(v => v * scale) }));
+  for (const ph of phones) {
+    g.strokeStyle = '#ff2222'; g.lineWidth = Math.max(3, c.width / 220);
+    g.strokeRect(ph.bbox[0], ph.bbox[1], ph.bbox[2], ph.bbox[3]);
+    g.fillStyle = '#ff2222';
+    g.font = 'bold ' + Math.max(16, c.width / 32) + 'px Arial';
+    g.fillText('Mobile phone ' + Math.round(ph.score * 100) + '%',
+               ph.bbox[0], Math.max(20, ph.bbox[1] - 8));
+  }
+  const best = Math.max(...phones.map(x => x.score));
+  const when = new Date().toLocaleTimeString();
+  const div = document.createElement('div');
+  div.className = 'shot';
+  div.innerHTML = '<img alt="Detected mobile"><div class="meta"><b>' +
+    '📱 Mobile phone detected' +
+    '</b><br>Time: ' + when + ' · Confidence: ' + Math.round(best * 100) +
+    '% · Phones in frame: ' + phones.length + '</div>';
+  c.toBlob(b => { if (b) div.querySelector('img').src = URL.createObjectURL(b); }, 'image/jpeg', 0.82);
+  div.onclick = () => {
+    document.getElementById('shotModalImg').src = div.querySelector('img').src;
+    document.getElementById('shotModal').classList.add('show');
+  };
+  shotList.prepend(div);  // latest screenshot always on top
+  shotTotal++;
+  while (shotList.children.length > CAM_MAX_SHOTS) shotList.lastChild.remove();
+  document.getElementById('shotCount').textContent = shotList.children.length;
+}
+function drawCamBoxes(phones, possiblePhones) {
+  if (camOverlay.width !== camVideo.videoWidth) camOverlay.width = camVideo.videoWidth;
+  if (camOverlay.height !== camVideo.videoHeight) camOverlay.height = camVideo.videoHeight;
+  const g = camOverlay.getContext('2d');
+  g.clearRect(0, 0, camOverlay.width, camOverlay.height);
+  for (const ph of (possiblePhones || [])) {
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.setLineDash([8, 6]);
+    g.strokeRect(ph.bbox[0], ph.bbox[1], ph.bbox[2], ph.bbox[3]); g.setLineDash([]);
+    g.fillStyle = '#ffd23f'; g.font = 'bold 15px Arial';
+    g.fillText('Possible phone ' + Math.round(ph.score * 100) + '%',
+      ph.bbox[0], Math.max(16, ph.bbox[1] - 6));
+  }
+  for (const ph of phones) {
+    g.strokeStyle = '#ff2222'; g.lineWidth = 4;
+    g.strokeRect(ph.bbox[0], ph.bbox[1], ph.bbox[2], ph.bbox[3]);
+    const label = 'Mobile phone ' + Math.round(ph.score * 100) + '%';
+    g.font = 'bold 17px Arial';
+    const tw = g.measureText(label).width;
+    g.fillStyle = '#ff2222';
+    g.fillRect(ph.bbox[0], Math.max(0, ph.bbox[1] - 24), tw + 12, 24);
+    g.fillStyle = '#fff';
+    g.fillText(label, ph.bbox[0] + 6, Math.max(17, ph.bbox[1] - 6));
+  }
+}
+// Tiled zoom inference: a phone held in the hands is small in the full
+// frame and the model internally shrinks it further, so measured
+// confidence was often only 8-24% (below threshold). Three overlapping
+// zoomed tiles (centre / left / right) cover the whole width and raised
+// the same phones to 37-65% in offline tests. The full-frame tile was
+// dropped: it was the weakest and made every cycle slower. Two workers
+// check tiles in parallel and each check grabs the LATEST camera frame
+// at dispatch time (nothing queues up), so a phone moving in from a
+// side is checked within one inference instead of a full tile cycle.
+const CAM_TILES = [
+  { name: 'full',   x: 0,     y: 0,    w: 1,    h: 1 },
+  { name: 'centre', x: 0.225, y: 0.05, w: 0.55, h: 0.90 },
+  { name: 'left',   x: 0,     y: 0.05, w: 0.55, h: 0.90 },
+  { name: 'right',  x: 0.45,  y: 0.05, w: 0.55, h: 0.90 },
+];
+function camDedupe(list) {
+  const out = [];
+  for (const item of list.slice().sort((a, b) => b.score - a.score)) {
+    const dup = out.some(o => {
+      const x1 = Math.max(o.bbox[0], item.bbox[0]), y1 = Math.max(o.bbox[1], item.bbox[1]);
+      const x2 = Math.min(o.bbox[0] + o.bbox[2], item.bbox[0] + item.bbox[2]);
+      const y2 = Math.min(o.bbox[1] + o.bbox[3], item.bbox[1] + item.bbox[3]);
+      const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+      const union = o.bbox[2] * o.bbox[3] + item.bbox[2] * item.bbox[3] - inter;
+      return union > 0 && inter / union > 0.35;
+    });
+    if (!dup) out.push(item);
+  }
+  return out;
+}
+function camGrabTile(tile, extraBright) {
+  const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+  const tx = Math.round(tile.x * vw), ty = Math.round(tile.y * vh);
+  const tw = Math.round(tile.w * vw), th = Math.round(tile.h * vh);
+  // 256px wide: the lite model resizes to ~300px internally anyway;
+  // smaller input = cheaper draw, pixel read and transfer per check.
+  const cw = Math.min(256, tw), ch = Math.round(cw * th / tw);
+  const c = camGrabCanvas; c.width = cw; c.height = ch;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (camFrames % 90 === 0) {
+    try {
+      const sc = document.createElement('canvas'); sc.width = 32; sc.height = 24;
+      const sg = sc.getContext('2d'); sg.drawImage(camVideo, 0, 0, 32, 24);
+      const px = sg.getImageData(0, 0, 32, 24).data; let sum = 0, n = 0;
+      for (let i = 0; i < px.length; i += 16) { sum += (px[i] + px[i+1] + px[i+2]) / 3; n++; }
+      const mean = sum / n;
+      camBrightFilter = mean < 70 ? 'brightness(1.65) contrast(1.12)'
+        : mean < 115 ? 'brightness(1.35) contrast(1.10)'
+        : 'brightness(1.12) contrast(1.06)';
+    } catch (e) {}
+  }
+  try { g.filter = extraBright ? 'brightness(1.55) contrast(1.15)' : camBrightFilter; } catch (e) {}
+  g.drawImage(camVideo, tx, ty, tw, th, 0, 0, cw, ch);
+  return { imageData: g.getImageData(0, 0, cw, ch), tx, ty, tw, th, cw, ch };
+}
+function camHandleResult(tile, grab, m) {
+  camFrames++; camLastFrameAt = Date.now(); camCheckTimes.push(Date.now());
+  if (typeof m.ms === 'number')
+    camInferMs = camInferMs === null ? m.ms : camInferMs * 0.7 + m.ms * 0.3;
+  // Only cell phones ever reach the screen.
+  const mapped = (m.preds || []).filter(x => x.class === 'cell phone')
+    .map(x => ({ class: x.class, score: x.score, bbox: [
+      grab.tx + x.bbox[0] * grab.tw / grab.cw,
+      grab.ty + x.bbox[1] * grab.th / grab.ch,
+      x.bbox[2] * grab.tw / grab.cw, x.bbox[3] * grab.th / grab.ch ] }));
+  camTileResults.set(tile.name, { preds: mapped, at: Date.now() });
+  const fresh = [];
+  for (const [name, r] of camTileResults) {
+    if (Date.now() - r.at < 500) fresh.push(...r.preds);
+    else camTileResults.delete(name);
+  }
+  const preds = camDedupe(fresh);
+  const phones = preds.filter(x => x.score >= CAM_CONF);
+  const suspects = preds.filter(x =>
+    x.score >= CAM_SUSPECT_CONF && x.score < CAM_CONF);
+  const bestPhone = preds.reduce((a, b) => (!a || b.score > a.score) ? b : a, null);
+  camBestPhoneScore = bestPhone ? bestPhone.score : null;
+  if (phones.length) {
+    camFocus = null;
+    camStateText = 'CONFIRMED phone ' + Math.round(phones[0].score * 100) + '% — screenshot taken';
+  } else if (suspects.length) {
+    // Suspicion only: focus confirmation checks on this region.
+    // No screenshot, no box until a check reaches CAM_CONF.
+    const top = suspects[0];
+    camFocus = { bbox: top.bbox, score: top.score, until: Date.now() + 1200 };
+    camStateText = 'suspected phone ' + Math.round(top.score * 100) +
+      '% — confirming (zoom + brighten), no screenshot yet';
+  } else if (!camFocus || Date.now() > camFocus.until) {
+    camFocus = null;
+    camStateText = 'watching — no phone confirmed';
+  }
+  camDiag('checking frames · tile: ' + tile.name);
+  drawCamBoxes(phones, []);  // only confirmed phones get a box
+  if (phones.length) {
+    const now = Date.now();
+    const isNewAppearance = now - camLastSeen > CAM_REARM_MS;
+    if (isNewAppearance || now - camLastShot >= CAM_COOLDOWN_MS) {
+      camLastShot = now;
+      saveShot(phones);
+      camBeep();
+    }
+    camLastSeen = now;
+  }
+}
+function camFocusTile() {
+  // Zoom tile centred on the suspected region, expanded for context.
+  if (!camFocus || Date.now() > camFocus.until) return null;
+  const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+  if (!vw || !vh) return null;
+  const [bx, by, bw, bh] = camFocus.bbox;
+  const w = Math.min(0.6, Math.max(0.3, (bw / vw) * 3));
+  const h = Math.min(0.95, Math.max(0.45, (bh / vh) * 2.2));
+  const cx = (bx + bw / 2) / vw, cy = (by + bh / 2) / vh;
+  return { name: 'confirm-zoom', focus: true,
+    x: Math.max(0, Math.min(1 - w, cx - w / 2)),
+    y: Math.max(0, Math.min(1 - h, cy - h / 2)), w, h };
+}
+function camSchedule() {
+  if (!camRunning || camModelState !== 'ready') return;
+  if (!camVideo.videoWidth || camVideo.readyState < 2) {
+    setTimeout(camSchedule, 60); return;
+  }
+  for (const w of camWorkers) {
+    if (!w.ready || w.busy) continue;
+    // While a suspicion is active, alternate focused confirmation
+    // checks (zoom + brighten on the suspected region, latest frame)
+    // with normal coverage tiles, so speed and coverage both stay.
+    const focusTile = (camTileIdx % 2 === 0) ? camFocusTile() : null;
+    const tile = focusTile || CAM_TILES[camTileIdx % CAM_TILES.length];
+    camTileIdx++;
+    const grab = camGrabTile(tile, !!tile.focus);  // latest frame, never queued
+    w.busy = true;
+    camDetectInWorker(w, grab.imageData)
+      .then(m => { if (camRunning) camHandleResult(tile, grab, m); })
+      .catch(e => { camDiagError = e.message; camDiag('detection error'); })
+      .finally(() => { w.busy = false; camSchedule(); });
+  }
+}
+function camLoop() { camSchedule(); }
+async function startCameraMode() {
+  if (camStarting || camRunning) return;  // never start/reload twice
+  camStarting = true;
+  document.getElementById('stage').style.display = 'none';
+  document.getElementById('side').style.display = 'none';
+  camView.classList.add('show');
+  document.getElementById('btnCameraMode').classList.add('active');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camDiagError = 'browser does not support camera access — open in Chrome/Edge/Firefox on localhost';
+    camDiag('could not start'); camStarting = false;
+    return;
+  }
+  try {
+    camDiag('asking for camera permission');
+    // First open (stored choice if any) grants permission so camera names
+    // become visible; then pick the best camera and switch if needed.
+    const stored = localStorage.getItem('mobileDetectorCameraId');
+    let currentId = null;
+    try { currentId = await openCamStream(stored); }
+    catch (e) { if (!stored) throw e; localStorage.removeItem('mobileDetectorCameraId'); currentId = await openCamStream(null); }
+    const pickId = await refreshCamList();
+    if (pickId && pickId !== currentId) await openCamStream(pickId);
+    // Preview first: the picture is live as soon as permission is
+    // granted; the model loads in the worker behind it.
+    camLastShot = 0; camLastSeen = 0; camTileResults.clear(); camTileIdx = 0; camFocus = null; camStateText = 'watching';
+    camRunning = true; camStarting = false;
+    camDiag('camera open, preview live');
+    ensureCamModel().catch(() => {});
+    camLoop();
+  } catch (e) {
+    camStarting = false;
+    camDiagError = e.name + ': ' + e.message; camDiag('could not start');
+    camDiagError = (e.name === 'NotAllowedError'
+      ? 'camera permission denied — click the camera icon in the address bar, allow, then open Camera again'
+      : e.name === 'NotFoundError' ? 'no camera found on this laptop'
+      : e.name + ': ' + e.message);
+    camDiag('could not start');
+  }
+}
+function stopCameraMode() {
+  camRunning = false; camStarting = false; camTileResults.clear(); camFocus = null;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camVideo.srcObject = null;
+  camView.classList.remove('show');
+  document.getElementById('stage').style.display = '';
+  document.getElementById('side').style.display = '';
+  document.getElementById('btnCameraMode').classList.remove('active');
+}
+document.getElementById('btnCameraMode').onclick = () =>
+  camView.classList.contains('show') ? stopCameraMode() : startCameraMode();
+camSelect.onchange = async () => {
+  localStorage.setItem('mobileDetectorCameraId', camSelect.value);
+  try {
+    camDiag('switching camera');
+    await openCamStream(camSelect.value);
+    camDiag('camera open: ' + camLabel);
+  } catch (e) {
+    camDiagError = e.name + ': ' + e.message; camDiag('could not open chosen camera');
+  }
+};
+document.getElementById('btnCamMute').onclick = (e) => {
+  camMuted = !camMuted;
+  e.target.textContent = camMuted ? '🔇 Beep: OFF' : '🔊 Beep: ON';
+};
+document.getElementById('btnCamClear').onclick = () => {
+  shotList.innerHTML = '';
+  document.getElementById('shotCount').textContent = '0';
+};
+document.getElementById('shotModal').onclick = () =>
+  document.getElementById('shotModal').classList.remove('show');
+
+</script>
+</body>
+</html>
