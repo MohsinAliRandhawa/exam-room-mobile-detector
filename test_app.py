@@ -281,7 +281,7 @@ def test_camera_mode_present():
     assert "40 seconds" not in html        # no false load-failure timeout
     assert "btnCamRetry" in html           # retry button on real error
     assert "camLoadStage" in html          # loading stage shown live
-    assert "CAM_SUSPECT_CONF = 0.08" in html and "CAM_CONF = 0.25" in html  # 8% suspicion, 25% confirmed screenshot
+    assert "CAM_SUSPECT_CONF = 0.08" in html and "CAM_CONF = 0.55" in html  # 8% suspicion, 55% confirmed screenshot
     assert "confirming (zoom + brighten), no screenshot yet" in html
     assert "camFocusTile" in html and "drawCamBoxes(phones, [])" in html  # no box before confirmation
     assert "CAM_TILES" in html and "camTileResults" in html  # tiled zoom inference

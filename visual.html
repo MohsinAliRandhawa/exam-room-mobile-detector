@@ -112,7 +112,7 @@
 <b>Count honesty:</b> the count is the devices that <b>responded</b> to this laptop (ping/ARP), <b>including "This laptop (you)"</b>, because the router counts this laptop too. It is <b>not</b> guaranteed to equal the router's total: a device that is asleep, ignores ping, or sits on another subnet/VLAN cannot be seen. On university/campus Wi-Fi, <b>client isolation</b> often blocks laptops from seeing other devices at all — then My Network Devices may show only this laptop and the router even though many devices are connected. That is the network's rule, not a fault, and no honest program on one laptop can see through it. Nearby Routers and Camera still work there.<br>
 <b>Distance (routers):</b> estimated from signal strength, not exact; metre rings are labelled. A grey outer ring means distance unknown — no distance is invented. <b>Right on the map is your right, left is your left.</b><br>
 <b>Open on your phone (same Wi-Fi):</b> __PHONE_URL__<br>Note: phone browsers may block the camera on http (not a secure context); the map and compass should still work. If the phone cannot open it, allow Python through the firewall (Ubuntu: sudo ufw allow 8765; Windows: allow on Private networks).<br>
-<b>Build: 24 December 2026 — camera v7 (Linux, honest network devices, mobile-only maximum-speed camera detection, 8% suspicion / 25% confirmed screenshot, parallel Web Workers on WASM backend).</b> If this build text is not shown, you are running an old copy — extract the new zip into a new empty folder and hard-refresh the browser (Ctrl+Shift+R).</div></details>
+<b>Build: 24 December 2026 — camera v7 (Linux, honest network devices, mobile-only maximum-speed camera detection, 8% suspicion / 55% confirmed screenshot, parallel Web Workers on WASM backend).</b> If this build text is not shown, you are running an old copy — extract the new zip into a new empty folder and hard-refresh the browser (Ctrl+Shift+R).</div></details>
     <div id="status">Starting…</div>
     <div id="list"></div>
 
@@ -828,8 +828,8 @@ setInterval(() => { if (camView.classList.contains('show')) camDiag(
 // confirmation checks (zoom on the suspected region, extra brightening,
 // next latest frames) but NO screenshot and NO confirmed box, because
 // darkness alone can score 8%. A screenshot is taken only when a check
-// confirms a phone at CAM_CONF (25%) or above.
-const CAM_SUSPECT_CONF = 0.08, CAM_CONF = 0.25, CAM_SHOW_CONF = 0.08, CAM_COOLDOWN_MS = 10000, CAM_REARM_MS = 300, CAM_MAX_SHOTS = 30;
+// confirms a phone at CAM_CONF (55%) or above.
+const CAM_SUSPECT_CONF = 0.08, CAM_CONF = 0.55, CAM_SHOW_CONF = 0.08, CAM_COOLDOWN_MS = 10000, CAM_REARM_MS = 300, CAM_MAX_SHOTS = 30;
 
 let camLoadStage = '';
 // Inference runs in a Web Worker (model/cam-worker.js) on the WASM

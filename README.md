@@ -13,7 +13,7 @@ It runs on a Linux laptop and opens a live map in the browser with three views:
 ## Camera detection rule
 
 - At 8% phone confidence the tool treats it as suspicion only. It re-checks the suspected region with zoomed and brightened frames. No screenshot is taken.
-- A screenshot is saved only when a phone is confirmed at 25% confidence or above, with one small beep per screenshot. There is no alarm.
+- A screenshot is saved only when a phone is confirmed at 55% confidence or above, with one small beep per screenshot. There is no alarm.
 - Screenshots appear in a side list with the latest on top.
 - The camera model is a pretrained COCO-SSD (lite_mobilenet_v2) bundled in the `model/` folder and running offline in the browser. It was not trained from scratch. Video stays on the laptop.
 
