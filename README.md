@@ -1,5 +1,7 @@
 # Exam Room Mobile Detector
 
+![Exam Room Mobile Detector live signal map](assets/exam-room-mobile-detector.jpg)
+
 A passive tool that helps spot mobile phones active nearby during an exam. It only observes. It never jams signals and never blocks anyone's connection.
 
 It runs on a Linux laptop and opens a live map in the browser with three views:
